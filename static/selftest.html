@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>selftest</title></head>
+<body><pre id="out">running</pre>
+<script type="module">
+import { Mission } from "./js/mission.js";
+import { block } from "./js/fixture.js";
+
+const mission = new Mission(block);
+mission.start();
+mission.step(40);
+const dropped = mission.battery < 100;
+mission.charge(2);
+const rejected = mission.rejectedCharges === 1;
+let docks = 0;
+for (let i = 0; i < 20000 && mission.state !== "COMPLETED"; i += 1) {
+  if (mission.state === "DOCKED" || mission.state === "CHARGING") {
+    if (mission.snapshot().atDockM > 2) {
+      document.querySelector("#out").textContent = "FAIL docked away from dock";
+      break;
+    }
+    if (mission.state === "DOCKED") docks += 1;
+    mission.charge(8);
+  } else {
+    mission.step(8);
+  }
+}
+const ok = dropped && rejected && docks >= 2 && mission.charges >= 2 && mission.state === "COMPLETED";
+document.querySelector("#out").textContent = ok
+  ? `PASS docks=${docks} charges=${mission.charges}`
+  : `FAIL state=${mission.state} docks=${docks} charges=${mission.charges} dropped=${dropped} rejected=${rejected}`;
+</script>
+</body>
+</html>

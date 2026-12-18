@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AgroAgent</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>AgroAgent</h1>
+      <p class="lede">Vienna vineyard twin. Draw a parcel, lay out the rows, watch the ground robot drive them, then confirm sensors and the dock.</p>
+    </div>
+    <p class="tag" id="percept-tag">Percept-1</p>
+  </header>
+  <main>
+    <section class="panel map-wrap">
+      <div class="map-tools">
+        <input id="search" type="search" placeholder="Search Vienna — Nussberg, Grinzing…" autocomplete="off">
+        <button id="landuse" class="ghost" type="button">Show farmland</button>
+        <span id="cursor" class="fine"></span>
+      </div>
+      <ul id="search-results" hidden></ul>
+      <div id="map"></div>
+      <p class="fine" id="map-note"></p>
+    </section>
+    <section class="side">
+      <nav class="steps" id="steps"></nav>
+      <p class="status" id="error"></p>
+      <p class="fine" id="notice"></p>
+
+      <article class="card" data-step="parcel">
+        <h2>Parcel</h2>
+        <p class="fine">Click corners inside Vienna. Drag a point to edit it. A green OSM patch is land-use, not permission to plant.</p>
+        <div class="row">
+          <button id="save-parcel" type="button" disabled>Save parcel</button>
+          <button id="undo-point" class="ghost" type="button">Undo point</button>
+          <button id="delete-point" class="ghost" type="button">Delete point</button>
+          <button id="clear-parcel" class="ghost" type="button">Delete parcel</button>
+          <button id="sample" class="ghost" type="button">Nussberg sample</button>
+        </div>
+        <p id="area" class="patrol">No parcel yet.</p>
+      </article>
+
+      <article class="card" data-step="planting" hidden>
+        <h2>Variety and planting</h2>
+        <label>Grape <select id="variety"></select></label>
+        <input id="custom-variety" hidden placeholder="Custom variety name">
+        <label>Training
+          <select id="training">
+            <option>Vertical Shoot Positioning (VSP)</option>
+            <option>Guyot</option>
+            <option>Cordon</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>Row spacing (m) <input id="row-spacing" type="number" min="1.2" max="4.5" step="0.1" value="2.2"></label>
+        <label>Vine spacing (m) <input id="vine-spacing" type="number" min="0.6" max="3" step="0.1" value="1.1"></label>
+        <label>Row bearing, degrees from north <input id="bearing" type="number" min="0" max="359" step="1" placeholder="blank = long side"></label>
+        <fieldset class="method">
+          <legend>Planting layout</legend>
+          <label class="choice"><input type="radio" name="layout-method" value="manual" checked> Manual row configuration</label>
+          <label class="choice"><input type="radio" name="layout-method" value="aerial"> Aerial drone survey</label>
+        </fieldset>
+        <p class="fine">Manual rows use the bearing and spacing above. The aerial pass is a simulation: the drone flies a lawnmower path and estimates row direction. No photographs are processed.</p>
+        <div class="row">
+          <button id="climate" type="button">Load NASA climate</button>
+        </div>
+        <div id="suitability"></div>
+        <button id="make-rows" class="primary" type="button">GENERATE VINEYARD ROWS</button>
+        <p id="row-stats" class="patrol">Rows are not generated yet.</p>
+        <button id="confirm-layout" class="primary" type="button" hidden>Confirm planting layout →</button>
+      </article>
+
+      <article class="card" data-step="survey" hidden>
+        <h2>Ground survey</h2>
+        <p class="fine">The amber line is the row route. The robot stays at the dock until you start. Charging begins only after the marker reaches the dock.</p>
+        <label>Sim speed (m/s) <input id="speed" type="number" min="2" max="80" value="24"></label>
+        <div class="row">
+          <button id="survey-start" type="button">Start survey</button>
+          <button id="robot-pause" class="ghost" type="button">Pause</button>
+          <button id="robot-resume" class="ghost" type="button">Resume</button>
+          <button id="robot-home" class="ghost" type="button">Return to dock</button>
+          <button id="robot-stop" class="ghost" type="button">Stop</button>
+        </div>
+        <p id="survey-status" class="patrol">Route ready. Robot waiting at the dock.</p>
+        <p id="survey-note" class="fine"></p>
+      </article>
+
+      <article class="card" data-step="sensors" hidden>
+        <h2>Sensors and dock</h2>
+        <p class="fine" id="sensor-gate">Finish the ground survey before placing hardware.</p>
+        <div class="row">
+          <button id="add-sensor" class="ghost" type="button">Add sensor on map</button>
+          <button id="remove-sensor" class="ghost" type="button">Remove selected</button>
+        </div>
+        <label>Dock length (m) <input id="dock-length" type="number" min="4" max="20" value="8"></label>
+        <label>Dock width (m) <input id="dock-width" type="number" min="3" max="15" value="5"></label>
+        <p id="dock-footprint" class="fine"></p>
+        <div id="sensor-list"></div>
+        <button id="to-plan" class="primary" type="button">Review vineyard plan →</button>
+      </article>
+
+      <article class="card" data-step="plan" hidden>
+        <h2>Confirm the plan</h2>
+        <div id="summary"></div>
+        <div class="row">
+          <button id="confirm" class="primary" type="button">CONFIRM VINEYARD &amp; START OPERATIONS</button>
+          <button id="reconfigure" class="ghost" type="button">Edit again</button>
+        </div>
+      </article>
+
+      <article class="card" data-step="live" hidden>
+        <h2>Live operations</h2>
+        <p class="fine">Same robot, same dock rule. A treatment stays a request until you approve it. Nothing is sprayed.</p>
+        <div class="row">
+          <button id="live-start" type="button">Start operations</button>
+          <button id="robot-pause-2" class="ghost" type="button">Pause</button>
+          <button id="robot-resume-2" class="ghost" type="button">Resume</button>
+          <button id="robot-home-2" class="ghost" type="button">Return to dock</button>
+        </div>
+        <p id="live-status" class="patrol">Waiting for a confirmed plan.</p>
+        <div id="anomaly"></div>
+        <div id="asks"></div>
+      </article>
+
+      <article class="card" id="hud">
+        <h2>Robot</h2>
+        <div class="battery"><span id="battery-fill"></span></div>
+        <p id="hud-text" class="fine">Idle. No mission yet.</p>
+      </article>
+    </section>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
